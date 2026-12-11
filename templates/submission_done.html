@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}提交成功 · {{ sub.code }}{% endblock %}
+{% block bodyclass %}page-result{% endblock %}
+
+{% block headnav %}
+  <a class="nav-link" href="{{ url_for('public.home') }}">我的首页</a>
+{% endblock %}
+
+{% block content %}
+<section class="panel">
+  <h1 class="page-title">提交成功</h1>
+  <p class="muted">{{ role_info.label }}问卷已提交，感谢参与。评分与诊断结果由管理员统一查看。</p>
+
+  <table class="table" style="margin-top: 1.2rem;">
+    <tbody>
+      <tr><th style="width: 30%;">答卷编号</th><td><b>{{ sub.code }}</b></td></tr>
+      <tr><th>学校</th><td>{{ sub.school or '未填写' }}</td></tr>
+      <tr><th>提交时间</th><td>{{ sub.created_at }}</td></tr>
+      <tr><th>状态</th><td>已提交</td></tr>
+    </tbody>
+  </table>
+
+  <p class="muted small" style="margin-top: 1rem;">请保存答卷编号。如需再次填写，可返回首页重新进入问卷。</p>
+
+  <div class="cta-row">
+    <a class="btn btn-primary" href="{{ url_for('public.home') }}">返回首页</a>
+    {% if can_fill %}
+      <a class="btn btn-ghost" href="{{ url_for('public.questionnaire', role=sub.role) }}">再填一份</a>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

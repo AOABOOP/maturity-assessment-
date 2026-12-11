@@ -1,0 +1,294 @@
+{% extends "base.html" %}
+{% block title %}{{ quiz.title }}{% endblock %}
+{% block bodyclass %}page-form{% endblock %}
+
+{% block head %}
+<style>
+  .form-head .greeting { white-space: pre-line; line-height: 1.9; }
+  .likert-scroll { overflow-x: auto; margin-top: 0.8rem; }
+  .likert-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: auto;
+    font-size: 0.95rem;
+  }
+  .likert-table th,
+  .likert-table td {
+    border: 1px solid #d9d9d9;
+    padding: 0.55rem 0.45rem;
+    text-align: center;
+    vertical-align: middle;
+  }
+  .likert-table thead th {
+    background: #f5f7fa;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .likert-table th:first-child,
+  .likert-table td:first-child {
+    text-align: left;
+    min-width: 16rem;
+    line-height: 1.7;
+  }
+  .likert-table .likert-cell { min-width: 3.1rem; }
+  .likert-table .likert-cell label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 1.6rem;
+    cursor: pointer;
+  }
+  .likert-table input[type="radio"] {
+    width: 1.05rem;
+    height: 1.05rem;
+    margin: 0;
+    cursor: pointer;
+  }
+  .likert-table .likert-unknown-mark {
+    font-weight: 600;
+    color: #616161;
+    margin-left: 0.2rem;
+  }
+  .likert-table tr.q-missing td { background: #fff3f3; }
+  .opt-other {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .opt-other .other-input {
+    flex: 1;
+    min-width: 12rem;
+    padding: 0.45rem 0.6rem;
+    border: 1px solid #d9d9d9;
+    border-radius: 0.4rem;
+    font: inherit;
+  }
+  .opt-other .other-input:focus {
+    outline: 2px solid var(--accent, #2f6fed);
+    outline-offset: 1px;
+  }
+  @media (max-width: 720px) {
+    .likert-table th:first-child,
+    .likert-table td:first-child { min-width: 12rem; }
+  }
+</style>
+{% endblock %}
+
+{% block headnav %}
+  <a class="nav-link" href="{{ url_for('public.home') }}">我的首页</a>
+{% endblock %}
+
+{% block content %}
+<header class="form-head" style="--accent: {{ info.accent }}">
+  <h1>{{ quiz.title }}</h1>
+  <p class="greeting">{{ quiz.greeting }}</p>
+</header>
+
+{% if errors %}
+<div class="alert alert-error">
+  <strong>提交前请先完成以下内容：</strong>
+  <ul>
+    {% for e in errors %}<li>{{ e }}</li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<form id="quizForm" method="post" novalidate>
+  <section class="panel">
+    <h2 class="panel-title"><span class="step-dot">0</span>学校信息</h2>
+    <p class="muted small">学校名称仅用于按学校汇总成熟度，请如实填写。</p>
+    <label class="field">
+      <span class="field-label">学校名称 <b class="req">*</b></span>
+      <input type="text" name="school" value="{{ form.school or '' }}" placeholder="例如：XX市第X中学" required>
+    </label>
+    <input type="hidden" name="district" value="{{ form.district or '' }}">
+    <input type="hidden" name="contact" value="{{ form.contact or '' }}">
+  </section>
+
+  {% for sec in ['basic', 'maturity', 'open'] %}
+    {% set sec_items = quiz.questions | selectattr('section', 'equalto', sec) | list %}
+    {% if sec_items %}
+    <section class="panel">
+      <h2 class="panel-title">
+        <span class="step-dot">{{ loop.index }}</span>{{ quiz.section_titles[sec] }}
+      </h2>
+      {% if sec == 'maturity' %}
+        <p class="scale-hint">{{ quiz.maturity_hint }}</p>
+        {% set likert_opts = sec_items[0].options %}
+        {% set has_unknown = likert_opts and likert_opts[0].value == 0 %}
+        <div class="likert-scroll">
+          <table class="likert-table">
+            <thead>
+              <tr>
+                <th rowspan="2">题项</th>
+                <th colspan="{{ likert_opts|length - (1 if has_unknown else 0) }}">清楚情况/符合程度</th>
+              </tr>
+              <tr>
+                {% if has_unknown %}<th>不清楚</th>{% endif %}
+                {% for opt in likert_opts if opt.value != 0 %}<th>{{ opt.value }}</th>{% endfor %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for q in sec_items %}
+              {% set key = q.id|string %}
+              {% set cur = answers.get(key) %}
+              <tr class="q-item {% if q.no in missing %}q-missing{% endif %}"
+                  data-required="{{ 1 if q.required else 0 }}" id="q-{{ q.section }}-{{ q.no }}">
+                <td class="q-title-cell">
+                  <span class="q-no">{{ loop.index }}.</span> {{ q.title }}
+                  {% if q.required %}<b class="req">*</b>{% endif %}
+                  {% if q.dimension %}<span class="q-dim">{{ q.dimension }}</span>{% endif %}
+                </td>
+                {% for opt in q.options %}
+                <td class="likert-cell">
+                  <label title="{{ opt.label }}">
+                    <input type="radio" name="q{{ q.id }}" value="{{ opt.value }}"
+                           {% if cur is not none and cur|string == opt.value|string %}checked{% endif %}>
+                    {% if opt.value == 0 %}<span class="likert-unknown-mark">?</span>{% endif %}
+                  </label>
+                </td>
+                {% endfor %}
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <ol class="q-list">
+          {% for q in sec_items %}
+          {% set key = q.id|string %}
+          {% set cur = answers.get(key) %}
+          <li class="q-item {% if q.no in missing %}q-missing{% endif %}"
+              data-required="{{ 1 if q.required else 0 }}" id="q-{{ q.section }}-{{ q.no }}">
+            <p class="q-title">
+              <span class="q-no">{{ loop.index }}.</span> {{ q.title }}
+              {% if q.required %}<b class="req">*</b>{% endif %}
+              {% if q.dimension %}<span class="q-dim">{{ q.dimension }}</span>{% endif %}
+            </p>
+
+            {% if q.type == 'single' %}
+              <div class="opt-list">
+                {% for opt in q.options %}
+                <label class="opt">
+                  <input type="radio" name="q{{ q.id }}" value="{{ opt }}" {% if cur == opt %}checked{% endif %}>
+                  <span class="opt-text">{{ opt }}</span>
+                </label>
+                {% endfor %}
+              </div>
+
+            {% elif q.type == 'multi' %}
+              <div class="opt-list">
+                {% for opt in q.options %}
+                {% if opt == '其他' %}
+                <div class="opt opt-other">
+                  <label style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;">
+                    <input type="checkbox" name="q{{ q.id }}" value="{{ opt }}"
+                           {% if cur and opt in cur %}checked{% endif %}>
+                    <span class="opt-text">{{ opt }}</span>
+                  </label>
+                  <input type="text" class="other-input" name="q{{ q.id }}_other"
+                         value="{{ answers.get(key ~ '_other', '') }}"
+                         placeholder="请填写具体内容"
+                         {% if cur and opt in cur %}style="display:block;"{% else %}style="display:none;"{% endif %}>
+                </div>
+                {% else %}
+                <label class="opt">
+                  <input type="checkbox" name="q{{ q.id }}" value="{{ opt }}"
+                         {% if cur and opt in cur %}checked{% endif %}>
+                  <span class="opt-text">{{ opt }}</span>
+                </label>
+                {% endif %}
+                {% endfor %}
+              </div>
+
+            {% elif q.type == 'text' %}
+              <textarea name="q{{ q.id }}" rows="4" style="width:100%;"
+                        placeholder="请填写您的看法（选填）">{{ cur or '' }}</textarea>
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ol>
+      {% endif %}
+    </section>
+    {% endif %}
+  {% endfor %}
+
+  <div class="submit-bar">
+    <div class="progress-wrap">
+      <div class="progress"><span id="progressFill"></span></div>
+      <span class="progress-text" id="progressText">已完成 0%</span>
+    </div>
+    <button class="btn btn-primary btn-lg" type="submit">提交问卷</button>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var form = document.getElementById('quizForm');
+    var items = Array.prototype.slice.call(form.querySelectorAll('.q-item'));
+
+    function isAnswered(item) {
+      var otherBox = item.querySelector('.opt-other');
+      if (otherBox) {
+        var otherCb = otherBox.querySelector('input[type="checkbox"]');
+        var otherInput = otherBox.querySelector('.other-input');
+        if (otherCb && otherCb.checked && otherInput && !otherInput.value.trim()) {
+          return false;
+        }
+      }
+      if (item.querySelector('input[type="radio"]:checked, input[type="checkbox"]:checked')) {
+        return true;
+      }
+      var area = item.querySelector('textarea');
+      return !!(area && area.value.trim());
+    }
+
+    function updateProgress() {
+      var done = items.filter(isAnswered).length;
+      var pct = items.length ? Math.round(done / items.length * 100) : 0;
+      document.getElementById('progressFill').style.width = pct + '%';
+      document.getElementById('progressText').textContent = '已完成 ' + done + '/' + items.length + ' 题';
+    }
+
+    form.querySelectorAll('.opt-other').forEach(function (box) {
+      var cb = box.querySelector('input[type="checkbox"]');
+      var input = box.querySelector('.other-input');
+      if (!cb || !input) { return; }
+      function syncOther() {
+        input.style.display = cb.checked ? 'block' : 'none';
+        if (!cb.checked) { input.value = ''; }
+        updateProgress();
+      }
+      cb.addEventListener('change', syncOther);
+      input.addEventListener('input', updateProgress);
+      syncOther();
+    });
+
+    form.addEventListener('change', updateProgress);
+    form.addEventListener('input', updateProgress);
+    form.addEventListener('submit', function (ev) {
+      var missing = [];
+      items.forEach(function (item) {
+        if (item.dataset.required === '1' && !isAnswered(item)) {
+          missing.push(item);
+        }
+      });
+      var school = form.querySelector('input[name="school"]');
+      if (!school.value.trim()) { missing.unshift(school); }
+      if (missing.length) {
+        ev.preventDefault();
+        missing.forEach(function (m) {
+          (m.closest('.q-item') || m.closest('.field') || m).classList.add('q-missing');
+        });
+        missing[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+        alert('还有 ' + missing.length + ' 处必填内容未完成，已定位到第一个位置。');
+      }
+    });
+
+    updateProgress();
+  })();
+</script>
+{% endblock %}

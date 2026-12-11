@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}首页 · 中小学教学数字化转型成熟度评估系统{% endblock %}
+{% block bodyclass %}page-home{% endblock %}
+
+{% block content %}
+<div class="legacy-home">
+  <h1>中小学教学数字化转型成熟度评估系统</h1>
+  <p class="role-line">当前身份：{{ role_info.label }}（{{ current_user.username }}）</p>
+
+  <div class="legacy-menu">
+    {% if can_fill %}
+      <a class="legacy-btn" href="{{ url_for('public.questionnaire', role=current_user.role) }}">填写正式问卷</a>
+      <a class="legacy-btn" href="{{ url_for('public.my_records') }}">我的提交记录</a>
+    {% elif is_questionnaire_role %}
+      <a class="legacy-btn" href="{{ url_for('public.my_records') }}">我的提交记录</a>
+    {% else %}
+      <a class="legacy-btn" href="{{ url_for('public.evidence') }}">提交学校佐证材料</a>
+      <a class="legacy-btn" href="{{ url_for('public.my_records') }}">查看材料提交记录</a>
+      <a class="legacy-btn" href="{{ url_for('public.school_questions') }}">本校附加题</a>
+    {% endif %}
+    <button class="legacy-btn" type="button" onclick="toggleDarkMode()">切换暗色模式</button>
+    <a class="legacy-btn" href="{{ url_for('public.logout') }}">退出登录</a>
+  </div>
+
+  {% set ext = links.get(ext_key) %}
+  {% if ext and ext.url and (can_fill or current_user.role == 'school_admin') %}
+  <p class="legacy-extra">
+    也可以使用外部通道填写：<a href="{{ ext.url }}" target="_blank" rel="noopener">
+      {{ '问卷星问卷' if can_fill else '小程序／文档提交' }}</a>
+  </p>
+  {% endif %}
+</div>
+{% endblock %}
