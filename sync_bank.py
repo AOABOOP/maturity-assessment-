@@ -10,6 +10,13 @@ import store
 from content import QUESTIONNAIRES
 
 
+# 题干微调：旧题干 -> 新题干，同步时保留原题 id，避免历史答卷对不上
+RENAMED_TITLES = {
+    "我能很方便地使用智慧教室、创新实验室等新型教学空间开展日常教学活动。":
+        "我能很方便地使用智慧教室开展日常教学活动。",
+}
+
+
 def sync_role(conn, role, quiz):
     questions = quiz["questions"]
     rows = conn.execute(
@@ -32,6 +39,8 @@ def sync_role(conn, role, quiz):
         reverse = 1 if q.get("reverse") else 0
 
         candidates = by_title.get(title, [])
+        if not candidates and title in RENAMED_TITLES:
+            candidates = by_title.get(RENAMED_TITLES[title], [])
         if candidates:
             row = candidates.pop(0)
             conn.execute(
